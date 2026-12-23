@@ -1,1 +1,23 @@
-# Will apply the Anisible roles
+--- 
+- name: Fail if molecule group is missing
+  hosts: localhost
+  tasks:
+    - name: Print some info
+      ansible.builtin.debug:
+        msg: "{{ groups }}"
+
+- name: Converge
+  hosts: all
+  become: true
+  gather_facts: false 
+  roles: 
+    - role: os_hardening
+  tasks:
+    - name: Check uname
+      ansible.builtin.raw: uname -a
+      register: result
+      changed_when: false
+
+    - name: Print some info
+      ansible.builtin.assert:
+        that: result.stdout is ansible.builtin.search("^Linux")

@@ -1,0 +1,14 @@
+Port {{ hardening_ssh_port }} 
+Protocol 2 
+PermitRootLogin no 
+PasswordAuthentication no 
+PubkeyAuthentication yes 
+PermitEmptyPasswords no 
+ChallengeResponseAuthentication no 
+UsePAM yes 
+X11Forwarding no 
+MaxAuthTries 3 
+ClientAliveInteral 300 
+ClientAliveCountMax 2 
+AllowUsers {{ hardening_deploy_user}} 
+Subsystem sftp /usr/lib/openssh/sftp-server

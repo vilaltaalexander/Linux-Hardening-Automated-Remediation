@@ -1,1 +1,45 @@
-# will automate the assertions (Ansibile assert)
+--- 
+- name: Verify OS hardening compliance 
+  hosts: all 
+  become: true 
+  tasks: 
+    - name: Check deploy user exists and has bash shell 
+      ansible.builtin.getent: 
+        database: passwd 
+        key: deploy 
+      register: deploy_user_info 
+
+    - name: Assert deploy user shell is /bin/bash 
+      ansible.builtin.assert: 
+        that: 
+          - deploy_user_info.ansible_facts.getent_passwd['deploy'][5] == '/bin/bash' 
+        fail_msg: "Deploy user does not have expected shell" 
+    
+    - name: Assert root login and password authentication are disabled 
+      ansible.builtin.assert: 
+        that: 
+          - "'permitrootlogin no' in sshd_effective_config.stdout"
+          - "'passwordauthentication no' in sshd_effective_config.stdout"
+          - "'maxauthtries 3' in sshd_effective_config.stdout"
+        fail_msg: "SSHD effectove configuration failed security compliance checks"
+
+    - name: Check SSH service status via systemd 
+      ansible.builtin.systemd: 
+        name: "{{ 'ssh' if ansible_os_family == 'Debian' else 'sshd'}}"
+      register: ssh_service_status 
+
+    - name: Assert SSH service status is active and enabled 
+      ansible.builtin.assert: 
+        that: 
+          - ssh_service_status.status.ActiveState == "active"
+          - ssh_service_status.status.UnitFileState == "enabled"
+
+    - name: Read /etc/sysctl.conf to verify persisted kernel parameters 
+      ansible.builtin.slurp: 
+        src: /etc/sysctl.conf 
+      register: sysctl_conf 
+
+    - name: Assert SYN cookies are configured 
+      ansible.builtin.assert: 
+        that: 
+          - "'net.ipv4.tcp_syncookies = 1' in (sysctl_conf.content | b64decode)"
